@@ -20,7 +20,9 @@ class ButtonTileService : BaseTileService() {
         } else {
             ButtonService.start(ButtonStartMode.Menu, fromTile = true)
         }
-        collapseQuickSettingsPanel()
+        if (!collapseShadeViaTile()) {
+            collapseQuickSettingsPanel()
+        }
     }
 }
 

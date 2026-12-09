@@ -47,7 +47,6 @@ import li.gkd.app.ui.platform.openRecents
 import li.gkd.app.ui.platform.setStatusServiceEnabled
 import li.gkd.app.ui.share.launchUiAction
 import li.gkd.app.ui.style.titleItemPadding
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -191,118 +190,71 @@ fun KeepAlivePage() {
                 checked = store.enableStatusOverlay,
                 onCheckedChange = vm::requestStatusOverlayEnabled,
             )
+            GkSettingItem(
+                title = stringResource(Res.string.keep_alive_title),
+                onClick = { vm.setShowKeepAlive(true) },
+            )
             Text(
                 stringResource(Res.string.keep_alive_system_settings),
                 modifier = Modifier.titleItemPadding(),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
-            GkSettingItem(
-                title = stringResource(Res.string.battery_optimization_ignore),
-                imageVector = if (batteryUnrestricted) GkIcons.Check else GkIcons.OpenInNew,
-                onClickLabel =
-                    stringResource(
-                        if (batteryUnrestricted) Res.string.app_details_open
-                        else Res.string.battery_optimization_settings_open,
-                    ),
-                onClick =
-                    if (batteryUnrestricted) ::openAppDetails
-                    else
-                        scope.launchUiAction {
-                            mainVm.permissions.ensurePermissions(
-                                AppPermission.IgnoreBatteryOptimizations,
-                            )
-                        },
-            )
-            GkSettingItem(
-                title = stringResource(Res.string.autostart_allow),
-                imageVector = GkIcons.OpenInNew,
-                onClickLabel = stringResource(Res.string.app_details_open),
-                onClick =
-                    scope.launchUiAction {
-                        if (
-                            mainVm.dialogRequests.confirm(
-                                title = getString(Res.string.autostart_allow),
-                                text = getString(Res.string.autostart_manual_description),
-                                confirmText = getString(Res.string.settings_go_to),
-                                dismissText = getString(Res.string.action_cancel),
-                                dismissOnRequest = true,
-                            )
-                        ) {
-                            openAppDetails()
-                        }
-                    },
-            )
-            GkSettingItem(
-                title = stringResource(Res.string.keep_alive_recents_lock),
-                imageVector = GkIcons.OpenInNew,
-                onClickLabel = stringResource(Res.string.recents_open),
-                onClick =
-                    scope.launchUiAction {
-                        if (
-                            mainVm.dialogRequests.confirm(
-                                title = getString(Res.string.keep_alive_recents_lock),
-                                text = getString(Res.string.recents_lock_manual_description),
-                                confirmText = getString(Res.string.settings_go_to),
-                                dismissText = getString(Res.string.action_cancel),
-                                dismissOnRequest = true,
-                            )
-                        ) {
-                            openRecents()
-                        }
-                    },
-            )
-            GkSettingItem(
-                title = stringResource(Res.string.keep_alive_title),
-                onClick = { vm.setShowKeepAlive(true) },
-            )
             Text(
                 stringResource(Res.string.keep_alive_guide_intro),
-                modifier = Modifier.titleItemPadding(),
+                modifier = Modifier.padding(horizontal = itemHorizontalPadding, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            KeepAliveGuideCard(
-                imageVector = GkIcons.PowerSettingsNew,
-                title = stringResource(Res.string.keep_alive_guide_autostart),
-                description = stringResource(Res.string.keep_alive_guide_autostart_description),
-                onClickLabel = stringResource(Res.string.keep_alive_guide_autostart_open),
-                onClick = { scope.launchUiAction { openAutoStartSettings() } },
-            )
-            KeepAliveGuideCard(
-                imageVector = GkIcons.BatteryFull,
-                title = stringResource(Res.string.keep_alive_guide_battery),
-                description = stringResource(Res.string.keep_alive_guide_battery_description),
-                onClickLabel = stringResource(Res.string.keep_alive_guide_battery_open),
-                onClick = {
-                    scope.launchUiAction {
-                        mainVm.permissions.ensurePermissions(AppPermission.IgnoreBatteryOptimizations)
-                    }
-                },
-                satisfied = batteryUnrestricted,
-            )
-            KeepAliveGuideCard(
-                imageVector = GkIcons.Memory,
-                title = stringResource(Res.string.keep_alive_guide_background),
-                description = stringResource(Res.string.keep_alive_guide_background_description),
-                onClickLabel = stringResource(Res.string.keep_alive_guide_background_open),
-                onClick = ::openAppDetails,
-            )
-            KeepAliveGuideCard(
-                imageVector = GkIcons.Lock,
-                title = stringResource(Res.string.keep_alive_guide_recents),
-                description = stringResource(Res.string.keep_alive_guide_recents_description),
-                onClickLabel = stringResource(Res.string.keep_alive_guide_recents_open),
-                onClick = { scope.launchUiAction { openRecents() } },
-            )
-            KeepAliveGuideCard(
-                imageVector = GkIcons.VerifiedUser,
-                title = stringResource(Res.string.keep_alive_guide_a11y_boot),
-                description = stringResource(Res.string.keep_alive_guide_a11y_boot_description),
-                onClickLabel = stringResource(Res.string.keep_alive_guide_a11y_boot_open),
-                onClick = { mainVm.navigator.navigate(PrivilegeServiceRoute) },
-                satisfied = platform.writeSecureSettings,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = itemHorizontalPadding, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                KeepAliveGuideCard(
+                    imageVector = GkIcons.PowerSettingsNew,
+                    title = stringResource(Res.string.keep_alive_guide_autostart),
+                    description = stringResource(Res.string.keep_alive_guide_autostart_description),
+                    onClickLabel = stringResource(Res.string.keep_alive_guide_autostart_open),
+                    onClick = scope.launchUiAction { openAutoStartSettings() },
+                )
+                KeepAliveGuideCard(
+                    imageVector = GkIcons.BatteryFull,
+                    title = stringResource(Res.string.keep_alive_guide_battery),
+                    description = stringResource(Res.string.keep_alive_guide_battery_description),
+                    onClickLabel = stringResource(Res.string.keep_alive_guide_battery_open),
+                    onClick =
+                        if (batteryUnrestricted) ::openAppDetails
+                        else
+                            scope.launchUiAction {
+                                mainVm.permissions.ensurePermissions(
+                                    AppPermission.IgnoreBatteryOptimizations,
+                                )
+                            },
+                    satisfied = batteryUnrestricted,
+                )
+                KeepAliveGuideCard(
+                    imageVector = GkIcons.Memory,
+                    title = stringResource(Res.string.keep_alive_guide_background),
+                    description = stringResource(Res.string.keep_alive_guide_background_description),
+                    onClickLabel = stringResource(Res.string.keep_alive_guide_background_open),
+                    onClick = ::openAppDetails,
+                )
+                KeepAliveGuideCard(
+                    imageVector = GkIcons.Lock,
+                    title = stringResource(Res.string.keep_alive_guide_recents),
+                    description = stringResource(Res.string.keep_alive_guide_recents_description),
+                    onClickLabel = stringResource(Res.string.keep_alive_guide_recents_open),
+                    onClick = scope.launchUiAction { openRecents() },
+                )
+                KeepAliveGuideCard(
+                    imageVector = GkIcons.VerifiedUser,
+                    title = stringResource(Res.string.keep_alive_guide_a11y_boot),
+                    description = stringResource(Res.string.keep_alive_guide_a11y_boot_description),
+                    onClickLabel = stringResource(Res.string.keep_alive_guide_a11y_boot_open),
+                    onClick = { mainVm.navigator.navigate(PrivilegeServiceRoute) },
+                    satisfied = platform.writeSecureSettings,
+                )
+            }
             GkPageBottomSpace()
         }
     }

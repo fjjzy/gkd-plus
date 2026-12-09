@@ -152,16 +152,16 @@
 
 重启后自动写回无障碍服务，避免 ColorOS 等系统移除第三方无障碍条目。
 
-- Plus 的 `BootRestoreReceiver` 监听 `BOOT_COMPLETED` / `QUICKBOOT_POWERON`，在 `enableAutomator && useA11y` 时写回 `enabled_accessibility_services`，带重试与「移除 → 加回」修复；与上游 `BootReceiver`（`fixRestartAutomatorService`）并存，快速开机广播和重试由这里兜底
+- 统一由 `BootReceiver` 监听 `BOOT_COMPLETED` / `QUICKBOOT_POWERON`，使用 `goAsync()` 保活广播窗口并经 `fixRestartAutomatorServiceNow()`（`withServiceControl` 串行队列）恢复无障碍服务，保证写入 `ACCESSIBILITY_ENABLED=1` 并在无障碍未就绪时延迟重试一次，彻底消除与独立 receiver 并发读写 `enabled_accessibility_services` 的竞态
+- `A11yService.onServiceConnected()`：重启后若系统先拉起特权无障碍但 Shizuku 尚未连接导致 `preferredComponent` 退回普通版，主动触发 `switchA11yServiceForPrivilegeChange()` 无缝切回普通版接管，避免自杀后无障碍彻底断开
 - `PrivilegeContext.ensureWriteSecureSettings()`：Root 走 `grantRuntimePermission`；Shizuku / ADB 绕过 priv-kit 的 `isPermissionRestricted()` 守卫，由特权服务执行一次 `pm grant`。权限持久化后，开机不再依赖特权服务在线
 - 工作模式页文案说明「连接一次特权服务（Shizuku 即可）」
 
-**新增文件**
-- `gkd-app/src/androidMain/kotlin/li/gkd/app/receiver/BootReceiver.kt`（上游）
-- `gkd-app/src/androidMain/kotlin/li/gkd/app/receiver/BootRestoreReceiver.kt`（Plus）
-
 **改动文件**
-- `gkd-android/src/main/AndroidManifest.xml` — `RECEIVE_BOOT_COMPLETED` 权限与两个 receiver
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/receiver/BootReceiver.kt` — 合并 `QUICKBOOT_POWERON`、`goAsync()` 与延迟重试
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/service/AutomatorServiceSwitching.kt` — 暴露 `fixRestartAutomatorServiceNow()`
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/service/A11yService.kt` — 特权组件退回普通版时自动触发切换接管
+- `gkd-android/src/main/AndroidManifest.xml` — `RECEIVE_BOOT_COMPLETED` 权限与统一 `BootReceiver`（含 `QUICKBOOT_POWERON`）
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/priv/PrivilegeContext.kt` — `ensureWriteSecureSettings`
 - `gkd-app/src/commonMain/composeResources/values{-zh,}/strings.xml` — 工作模式说明文案
 
@@ -187,12 +187,26 @@ Plus 直接采用这套实现，删除原先的占位识别、自动切回外部
 
 ### 14. 磁贴点击后收起控制栏
 
-上游「捕获快照」磁贴靠返回键收起控制栏再截图。ColorOS 17 上返回键收不起控制栏，结果截到的是控制栏本身。Plus 新增 `performActionCollapseShade()`：Android 12+ 先用 `GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE`（无障碍或自动化模式均可），失败或低版本再退回返回键。「捕获快照」和「快照按钮」两个磁贴都改用它。
+上游「捕获快照」磁贴靠返回键收起控制栏再截图，在 ColorOS / HyperOS 分离式控制中心上返回键和 `GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE` 都可能无法收起控制中心，结果截到的是控制栏本身。Plus 在 `BaseTileService` 新增 `collapseShadeViaTile()`（通过 `TileService.startActivityAndCollapse` 启动独立 `taskAffinity` + `Theme.NoDisplay` 的 `CollapseShadeActivity`），「捕获快照」和「快照按钮」两个磁贴优先走系统收起并在检测到切回目标应用后等待动画稳定再截屏，失败时依次退回 `performActionCollapseShade()` 与返回键。
+
+**新增文件**
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/entry/CollapseShadeActivity.kt` — 磁贴专用无界面收起中转页
 
 **改动文件**
+- `gkd-android/src/main/AndroidManifest.xml` — 注册 `CollapseShadeActivity`
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/service/BaseTileService.kt` — `collapseShadeViaTile()`
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/matching/action/AndroidGlobalActions.kt` — `performActionCollapseShade`
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/priv/AutomationService.kt` — 暴露 `performGlobalAction`
-- `gkd-app/src/androidMain/kotlin/li/gkd/app/service/SnapshotTileService.kt`、`ButtonTileService.kt` — 改用收起控制栏
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/service/SnapshotTileService.kt`、`ButtonTileService.kt` — 优先使用 `collapseShadeViaTile()` 并等待收起动画稳定
+
+### 15. 单进程常驻内存优化
+
+限制 Coil 内存缓存为可用堆的 8% 并复用共享 `OkHttpClient` 连接池；在 `App.onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` / `onLowMemory()` 时主动清理图片内存缓存与空闲连接，降低无障碍服务后台常驻内存占用。
+
+**改动文件**
+- `gkd-app/src/commonMain/kotlin/li/gkd/app/ui/image/ImageLoaders.kt`
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/ui/image/AppImageLoader.android.kt`
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/App.kt`
 
 ---
 

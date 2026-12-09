@@ -164,6 +164,19 @@ private fun fixAutomationService() {
     }
 }
 
+suspend fun fixRestartAutomatorServiceNow() =
+    withServiceControl {
+        if (settings.value.enableAutomator && !currentAppBlocked) {
+            requestPrivilegeRecovery()
+            if (settings.value.useA11y) {
+                fixA11yService()
+            } else {
+                fixAutomationService()
+            }
+        }
+        CompanionServiceController.update()
+    }
+
 fun fixRestartAutomatorService(@CallSite loc: String = "") =
     launchServiceControl(loc = loc) {
         if (settings.value.enableAutomator && !currentAppBlocked) {

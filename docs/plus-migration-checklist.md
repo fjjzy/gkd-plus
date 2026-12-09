@@ -75,8 +75,9 @@
 - [ ] 迁移等待覆盖面：`SnapshotStore` 的 `save` / `getMinSnapshot` / `markUploaded` / `replaceScreenshot` / `delete` / `createArchive` / `createUploadArchive` 各自在 `mutationMutex` 内先 await；`createLogArchive` 在 `snapshotDays > 0` 时也 await 快照目录
 - [ ] 迁移收尾：历史目录全部 committed 后才删除外部原件；暂存目录删干净后才写内部 `.gkd` 标记（先写标记会让残留暂存永远清不掉）。`journal.json` 与暂存同在 `external-migration` 内，所以「断点续跑」只在 cleanUp 之前成立——但 cleanUp 先删外部原件再删暂存，两个阶段之间中断也不会用旧 db 覆盖内部
 - [ ] 备份导入校验：缺 `db.json` 必须报错；日志包（`db/gkd.db`、`log/`）提示「这是日志压缩包，不是备份文件」，不能静默导入 subscription 文件
-- [ ] 开机自愈：上游 `BootReceiver` / `fixRestartAutomatorService` 与 Plus `BootRestoreReceiver`（`BOOT_COMPLETED` + `QUICKBOOT_POWERON`、3 次重试）都在，Manifest 两个 receiver 都注册
-- [ ] 磁贴收起控制栏：`SnapshotTileService` / `ButtonTileService` 调 `performActionCollapseShade`，不要被上游的 `performActionBack` 覆盖回去
+- [ ] 开机自愈：统一由 `BootReceiver` 监听 `BOOT_COMPLETED` + `QUICKBOOT_POWERON`，使用 `goAsync()` + `fixRestartAutomatorServiceNow()`（含重试），`A11yService.onServiceConnected` 在特权组件退回普通版时调用 `switchA11yServiceForPrivilegeChange()`
+- [ ] 磁贴收起控制栏：`SnapshotTileService` / `ButtonTileService` 优先走 `collapseShadeViaTile()`（`CollapseShadeActivity`），兜底走 `performActionCollapseShade`，截屏前等待收起动画稳定
+- [ ] 单进程内存裁剪：`ImageLoaders` 限制 `MemoryCache` 为 8% 并复用 `OkHttpClient`，`App.onTrimMemory` 清理图片缓存与空闲连接
 - [ ] 测试迁移：`AiApiUrlTest`、`AiThinkingUtilsTest`、`AiMaxTokensUtilsTest`、`BackupUtilsTest`、`FolderExtTest`
 
 ## 三、一键 grep 检查
@@ -97,8 +98,9 @@ rg -n "contains\(github.ref_name, 'beta'\)" .github/workflows/release.yml
 rg -n "startAutoRule" gkd-app/src/commonMain/kotlin/li/gkd/app/util/AiRuleGenerator.kt
 rg -n "ExternalStorageMigration|awaitHistoryMigration" gkd-app/src/androidMain/kotlin/li/gkd/app/util/AndroidStorage.kt gkd-app/src/commonMain/kotlin/li/gkd/app/storage/AppStorageLayout.kt
 rg -n "BackupIssue.LogArchive|BackupIssue.MissingDatabase|looksLikeLogArchive" gkd-app/src/commonMain/kotlin/li/gkd/app/backup/BackupManager.kt
-rg -n "performActionCollapseShade" gkd-app/src/androidMain/kotlin/li/gkd/app/service/SnapshotTileService.kt gkd-app/src/androidMain/kotlin/li/gkd/app/service/ButtonTileService.kt
-rg -n "BootRestoreReceiver|QUICKBOOT_POWERON" gkd-app/src/androidMain/kotlin/li/gkd/app/receiver gkd-android/src/main/AndroidManifest.xml
+rg -n "collapseShadeViaTile|performActionCollapseShade" gkd-app/src/androidMain/kotlin/li/gkd/app/service/SnapshotTileService.kt gkd-app/src/androidMain/kotlin/li/gkd/app/service/ButtonTileService.kt
+rg -n "fixRestartAutomatorServiceNow|QUICKBOOT_POWERON" gkd-app/src/androidMain/kotlin/li/gkd/app/receiver gkd-android/src/main/AndroidManifest.xml
+rg -n "trimAppImageMemoryCache" gkd-app/src/androidMain/kotlin/li/gkd/app/App.kt
 ```
 
 任何一条无输出，就说明对应功能在合并中掉了。

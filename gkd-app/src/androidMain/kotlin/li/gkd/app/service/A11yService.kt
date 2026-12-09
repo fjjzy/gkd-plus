@@ -213,13 +213,19 @@ abstract class A11yService : AccessibilityService(), AndroidAutomationSession {
     override fun onServiceConnected() {
         super.onServiceConnected()
         LogUtils.i("onA11yConnected -> ${this::class.simpleName}")
-        val useA11y = SettingsRepository.settings.value.useA11y
+        val store = SettingsRepository.settings.value
+        val useA11y = store.useA11y
         if (!useA11y || this::class.componentName != preferredComponent) {
             if (!useA11y) {
                 ToastUtils.show(Res.string.a11y_automation_mode_notice.getSync(), forced = true)
             }
             shutdownForReplacement()
             scope.cancel()
+            // 重启后若系统先拉起特权无障碍，但此时 Shizuku 尚未连接，preferredComponent 会退回普通版；
+            // 主动触发切换以确保普通版无障碍无缝接管，避免自杀后无障碍彻底断开。
+            if (useA11y && store.enableAutomator) {
+                switchA11yServiceForPrivilegeChange()
+            }
             return
         }
         instance?.takeIf { it !== this }?.shutdownForReplacement()
