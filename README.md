@@ -10,12 +10,6 @@
   <img src="docs/images/icon.png" width="96" alt="GKD-Plus">
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="gkd-android/src/main/res/mipmap/gkd_white.png">
-    <img src="gkd-android/src/main/res/mipmap/gkd_black.png" width="180" alt="GKD-Plus">
-  </picture>
-</p>
 
 <p align="center">
   <a href="https://github.com/fjjzy/gkd-plus/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fjjzy/gkd-plus?label=release"></a>
