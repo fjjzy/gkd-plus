@@ -1,18 +1,11 @@
-@file:Suppress("CAST_NEVER_SUCCEEDS")
-
 package li.gkd.app.platform
 
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.pm.IPackageInstaller
-import android.content.pm.IPackageInstallerSession
-import android.content.pm.IPackageManager
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageInstallerSessionHidden
-import android.content.pm.PackageInstallerSessionParamsHidden
 import android.content.pm.PackageManager
-import android.content.pm.PackageManagerHidden
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.core.content.IntentCompat
 import java.io.File
@@ -29,14 +22,12 @@ import li.gkd.aidl.IInstallResultListener
 import li.gkd.app.META
 import li.gkd.app.app
 import li.gkd.app.priv.PrivilegeOwnerLifecycle
-import li.gkd.app.priv.currentUserId
 import li.gkd.app.priv.privilegeContextFlow
 import li.gkd.app.resources.*
 import li.gkd.app.ui.platform.UiHost
 import li.gkd.app.util.AndroidTarget
 import org.jetbrains.compose.resources.getString
 import priv.kit.core.Privilege
-import priv.kit.core.binder.PrivilegeBinderWrapper
 
 actual fun privilegedPackageInstallCapability(): Flow<PackageInstallCapability> =
     privilegeContextFlow
@@ -119,28 +110,6 @@ actual suspend fun installPackagePrivileged(
             } else {
                 requireNotNull(app.packageManager.getPackagesForUid(uid)?.firstOrNull())
             }
-        // Each returned Binder needs its own wrapper: replies are not recursively proxied.
-        val packageManager =
-            IPackageManager.Stub.asInterface(
-                requireNotNull(PrivilegeBinderWrapper.fromSystemService("package")),
-            )
-        val installer =
-            IPackageInstaller.Stub.asInterface(
-                PrivilegeBinderWrapper.fromBinder(
-                    packageManager.packageInstaller.asBinder(),
-                ),
-            )
-        val params =
-            PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setAppPackageName(META.appId)
-                setSize(file.length())
-                val hidden = this as PackageInstallerSessionParamsHidden
-                hidden.installFlags =
-                    hidden.installFlags or PackageManagerHidden.INSTALL_REPLACE_EXISTING
-                if (AndroidTarget.P) hidden.installerPackageName = marketPackage
-                if (AndroidTarget.S)
-                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
         // Android 8 has no separate installer field; only root/shell may supply another package.
         val sessionInstallerPackage =
             if (!AndroidTarget.P && isRootOrShell) {
@@ -148,51 +117,29 @@ actual suspend fun installPackagePrivileged(
             } else {
                 installerPackage
             }
-        val sessionId =
-            if (AndroidTarget.S) {
-                installer.createSession(params, sessionInstallerPackage, null, currentUserId)
-            } else {
-                installer.createSession(params, sessionInstallerPackage, currentUserId)
-            }
-        var committed = false
         var restartPrepared = false
         val results = Channel<Intent>(Channel.UNLIMITED)
         try {
-            val sessionBinder =
-                IPackageInstallerSession.Stub.asInterface(
-                    PrivilegeBinderWrapper.fromBinder(installer.openSession(sessionId).asBinder()),
-                )
-            (PackageInstallerSessionHidden(sessionBinder) as PackageInstaller.Session).use { session
-                ->
-                val size = file.length()
-                session.openWrite("base.apk", 0, size).use { output ->
-                    file.inputStream().use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            ensureActive()
-                            output.write(buffer, 0, count)
-                        }
-                    }
-                    ensureActive()
-                    session.fsync(output)
-                }
-                ensureActive()
-                PrivilegeOwnerLifecycle.setUpdateInstallationActive(true)
-                restartPrepared = true
-                val receiver =
-                    context.createInstallResultSender(
-                        installerPackage,
+            ensureActive()
+            PrivilegeOwnerLifecycle.setUpdateInstallationActive(true)
+            restartPrepared = true
+            // 在特权服务端直接获取 IPackageInstaller 并写入 session，避免经 PrivilegeBinderForwarder
+            // 跨进程回传系统 Binder 句柄在 Android 17 上返回 null 导致 NPE。
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { apkFd ->
+                context.installPackage(
+                    apkFd = apkFd,
+                    apkSize = file.length(),
+                    packageName = META.appId,
+                    installerPackage = installerPackage,
+                    sessionInstallerPackage = sessionInstallerPackage,
+                    marketPackage = marketPackage,
+                    listener =
                         object : IInstallResultListener.Stub() {
                             override fun onResult(result: Intent) {
                                 results.trySend(result)
                             }
                         },
-                    )
-                session.commit(receiver)
-                committed = true
+                )
             }
             while (true) {
                 val result = results.receive()
@@ -230,15 +177,6 @@ actual suspend fun installPackagePrivileged(
                 }
             }
             @Suppress("UNREACHABLE_CODE") error("Installation result loop exited")
-        } catch (e: Throwable) {
-            if (!committed) {
-                try {
-                    installer.abandonSession(sessionId)
-                } catch (cleanup: Exception) {
-                    e.addSuppressed(cleanup)
-                }
-            }
-            throw e
         } finally {
             results.close()
             if (restartPrepared) PrivilegeOwnerLifecycle.setUpdateInstallationActive(false)

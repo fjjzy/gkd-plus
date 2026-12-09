@@ -208,6 +208,16 @@ Plus 直接采用这套实现，删除原先的占位识别、自动切回外部
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/ui/image/AppImageLoader.android.kt`
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/App.kt`
 
+### 16. 特权安装更新服务端直调
+
+在 Android 17（ColorOS 17 / KernelSU）上，通过 `PrivilegeBinderWrapper` 跨进程回传 `IPackageManager.getPackageInstaller()` 的系统 Binder 句柄可能返回 `null` 导致 `NullPointerException`。将 `IPackageInstaller` 会话创建、流式写入与 `session.commit` 移至运行在特权进程中的 `UserService.installPackage()`，主进程仅通过 AIDL 传递只读 `ParcelFileDescriptor` 与 `IInstallResultListener`。
+
+**改动文件**
+- `gkd-aidl/src/main/aidl/li/gkd/aidl/IUserService.aidl` — 新增 `installPackage` (`= 5`)
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/priv/UserService.kt` — 直接通过 `ServiceManager.getService("package")` 创建并提交安装会话
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/priv/PrivilegeApi.kt` — 递增 `userServiceSpec.version` 至 `10`
+- `gkd-app/src/androidMain/kotlin/li/gkd/app/priv/PrivilegeContext.kt`、`gkd-app/src/androidMain/kotlin/li/gkd/app/platform/PackageInstall.android.kt` — 改由 `UserService.installPackage` 执行特权安装
+
 ---
 
 ## 二、品牌与构建配置

@@ -61,7 +61,7 @@
 - [ ] 忽略列表：按 `versionName` 记录，不按合成 `versionCode`（1.13.0 之前存的数字是合成 code，读出来匹配不上任何 versionName，等于一次性失效）
 - [ ] 兜底源隔离：`release.yml` 的 Gitee / npm 步骤带 `if: !contains(github.ref_name, 'beta')`
 - [ ] 版本一致性：`release.yml` 有 tag 与 `output-metadata.json` 的 versionName 校验
-- [ ] 特权安装校验：`PackageInstall.android.kt` 按 `versionName` 校验下载的 APK，不要按合成 `versionCode`（GitHub 源的 code 与 APK 实际 code 不同量级）
+- [ ] 特权安装更新：`PackageInstall.android.kt` 通过 `UserService.installPackage`（AIDL `= 5`）在特权服务端直接调用 `ServiceManager.getService("package")` 获取 `IPackageInstaller`，不通过 `PrivilegeBinderWrapper` 回传系统 Binder 句柄；`PackageInstall.android.kt` 仍按 `versionName` 校验下载的 APK；`PrivilegeApi.kt` 保持 `userServiceSpec.version >= 10`
 - [ ] 长按预览：`UpdateStatus.previewUpdate` 存在，`AboutPage` 的「检查更新」使用 `combinedClickable(onLongClick = ...)`
 - [ ] 下载降级：GitHub 直链连续无进度时打开 `quarkUrl` 并提示
 
@@ -101,6 +101,7 @@ rg -n "BackupIssue.LogArchive|BackupIssue.MissingDatabase|looksLikeLogArchive" g
 rg -n "collapseShadeViaTile|performActionCollapseShade" gkd-app/src/androidMain/kotlin/li/gkd/app/service/SnapshotTileService.kt gkd-app/src/androidMain/kotlin/li/gkd/app/service/ButtonTileService.kt
 rg -n "fixRestartAutomatorServiceNow|QUICKBOOT_POWERON" gkd-app/src/androidMain/kotlin/li/gkd/app/receiver gkd-android/src/main/AndroidManifest.xml
 rg -n "trimAppImageMemoryCache" gkd-app/src/androidMain/kotlin/li/gkd/app/App.kt
+rg -n "installPackage\(" gkd-aidl/src/main/aidl/li/gkd/aidl/IUserService.aidl gkd-app/src/androidMain/kotlin/li/gkd/app/priv/UserService.kt gkd-app/src/androidMain/kotlin/li/gkd/app/platform/PackageInstall.android.kt
 ```
 
 任何一条无输出，就说明对应功能在合并中掉了。

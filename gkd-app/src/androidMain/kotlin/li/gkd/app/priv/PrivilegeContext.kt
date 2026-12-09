@@ -12,6 +12,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.DeadObjectException
+import android.os.ParcelFileDescriptor
 import android.os.IBinder
 import android.os.Process
 import android.os.RemoteException
@@ -113,6 +114,29 @@ private constructor(
             ),
             callingPackage,
             currentUserId,
+            listener,
+        )
+
+    fun installPackage(
+        apkFd: ParcelFileDescriptor,
+        apkSize: Long,
+        packageName: String,
+        installerPackage: String,
+        sessionInstallerPackage: String,
+        marketPackage: String?,
+        listener: IInstallResultListener,
+    ) =
+        userService.installPackage(
+            apkFd,
+            apkSize,
+            packageName,
+            installerPackage,
+            sessionInstallerPackage,
+            marketPackage,
+            currentUserId,
+            Intent.makeRestartActivityTask(
+                ComponentName(META.appId, MainActivity::class.java.name),
+            ),
             listener,
         )
 
