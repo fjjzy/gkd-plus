@@ -3,7 +3,7 @@
 **English** | [简体中文](README.md)
 
 <p align="center">
-  <a href="https://xbcl.link/register?aff=N5TPL7ETW65W"><img src="docs/images/sponsor-xbcl-en.png" width="440" alt="Model sponsor: XBCL AI API — Opus / GPT text &amp; image models, 80% off"></a>
+  <a href="https://ichiki.top/log/free-llm-token-sources"><img src="docs/images/free-llm-sources-en.png" width="440" alt="Free LLM Sources — Updated Free AI Model API &amp; Token Collection"></a>
 </p>
 
 <p align="center">

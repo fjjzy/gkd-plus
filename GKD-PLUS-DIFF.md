@@ -161,7 +161,7 @@
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/receiver/BootReceiver.kt` — 合并 `QUICKBOOT_POWERON`、`goAsync()` 与延迟重试
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/service/AutomatorServiceSwitching.kt` — 暴露 `fixRestartAutomatorServiceNow()`
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/service/A11yService.kt` — 特权组件退回普通版时自动触发切换接管
-- `gkd-android/src/main/AndroidManifest.xml` — `RECEIVE_BOOT_COMPLETED` 权限与统一 `BootReceiver`（含 `QUICKBOOT_POWERON`）
+- `gkd-android/src/main/AndroidManifest.xml` — 清理重复的 `RECEIVE_BOOT_COMPLETED` 声明（保留唯一声明）并统一为 `BootReceiver`（含 `QUICKBOOT_POWERON`）
 - `gkd-app/src/androidMain/kotlin/li/gkd/app/priv/PrivilegeContext.kt` — `ensureWriteSecureSettings`
 - `gkd-app/src/commonMain/composeResources/values{-zh,}/strings.xml` — 工作模式说明文案
 
